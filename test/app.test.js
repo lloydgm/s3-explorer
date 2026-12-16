@@ -1,9 +1,10 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { once } = require('node:events');
+const { Readable } = require('node:stream');
 const { makeApp } = require('../src/app');
 
-async function startApp({ lifecycle = { ready: true }, env = {} } = {}) {
+async function startApp({ lifecycle = { ready: true }, env = {}, s3 = {} } = {}) {
   const config = {
     bucketConfig: {
       buckets: {
@@ -15,7 +16,7 @@ async function startApp({ lifecycle = { ready: true }, env = {} } = {}) {
   };
   const unavailable = async () => { throw new Error('Unexpected service call'); };
   const app = makeApp({
-    s3: { listBuckets: unavailable },
+    s3: { listBuckets: unavailable, ...s3 },
     sts: { credentialsFor: unavailable },
     mailer: { sendAccessRequest: unavailable },
     config,
@@ -59,6 +60,35 @@ test('bucket endpoint returns only configured buckets without calling ListBucket
   const unconfigured = await fetch(`${url}/api/objects?bucket=not-allowed&prefix=`);
   assert.equal(unconfigured.status, 403);
 });
+
+for (const level of [0, 6]) {
+  test(`streams a complete multi-object ZIP at compression level ${level}`, async (t) => {
+    const files = new Map([['reports/a.txt', 'first file'], ['reports/sub/b.txt', 'second file']]);
+    const { server, url } = await startApp({
+      env: { AUTH_DISABLED: 'true', ZIP_COMPRESSION_LEVEL: String(level) },
+      s3: {
+        objectMetadata: async (bucket, key) => ({ size: Buffer.byteLength(files.get(key)) }),
+        objectStream: async (bucket, key) => Readable.from([Buffer.from(files.get(key))])
+      }
+    });
+    t.after(() => server.close());
+
+    const body = new URLSearchParams({ bucket: 'a-data', basePrefix: 'reports/' });
+    for (const key of files.keys()) body.append('key', key);
+    const response = await fetch(`${url}/api/download-archive`, { method: 'POST', body });
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('content-type'), 'application/zip');
+    const zip = Buffer.from(await response.arrayBuffer());
+    assert.equal(zip.readUInt32LE(0), 0x04034b50); // Local file header.
+    assert.equal(zip.readUInt16LE(8), level === 0 ? 0 : 8); // Stored or deflated.
+    assert.ok(zip.includes('a.txt') && zip.includes('sub/b.txt'));
+    assert.ok(!zip.includes('reports/'));
+    if (level === 0) for (const contents of files.values()) assert.ok(zip.includes(contents));
+    const end = zip.subarray(-22); // End of central directory, with no ZIP comment.
+    assert.equal(end.readUInt32LE(0), 0x06054b50);
+    assert.equal(end.readUInt16LE(10), files.size);
+  });
+}
 
 test('credential endpoint returns the allowed buckets used by CLI examples', async (t) => {
   const unavailable = async () => { throw new Error('Unexpected service call'); };

@@ -1,6 +1,7 @@
 const express = require('express');
 const path = require('node:path');
-const archiver = require('archiver');
+const { promisify } = require('node:util');
+const { default: ZipStream } = require('zip-stream');
 const { identityFromRequest, isAllowed } = require('./auth');
 const { downloadLimits, resolveSelection } = require('./download-policy');
 const { requestLogger, write } = require('./logger');
@@ -110,7 +111,8 @@ function makeApp({ s3, sts, mailer, config, env = process.env, lifecycle = { rea
       let currentStream;
       const controller = new AbortController();
       const archiveOptions = limits.compressionLevel === 0 ? { store: true } : { zlib: { level: limits.compressionLevel } };
-      const archive = archiver('zip', archiveOptions);
+      const archive = new ZipStream(archiveOptions);
+      const addEntry = promisify(archive.entry.bind(archive));
       const release = () => { if (!released) { released = true; activeArchives -= 1; } };
       res.once('finish', release);
       res.once('close', () => {
@@ -118,7 +120,7 @@ function makeApp({ s3, sts, mailer, config, env = process.env, lifecycle = { rea
         if (!res.writableFinished) {
           controller.abort();
           if (currentStream?.destroy) currentStream.destroy(new Error('Client disconnected'));
-          archive.abort();
+          archive.destroy();
           write('warn', 'archive_download_cancelled', { requestId: req.requestId, user: req.user });
         }
       });
@@ -132,15 +134,12 @@ function makeApp({ s3, sts, mailer, config, env = process.env, lifecycle = { rea
       for (const [key, entry] of resolved.entries) {
         if (controller.signal.aborted) break;
         currentStream = await s3.objectStream(selection.bucket, key, controller.signal);
-        await new Promise((resolve, reject) => {
-          currentStream.once('end', resolve);
-          currentStream.once('error', reject);
-          archive.append(currentStream, { name: entry.path });
-        });
+        // Finish writing the ZIP entry before opening the next S3 stream.
+        await addEntry(currentStream, { name: entry.path });
         currentStream = undefined;
       }
       if (controller.signal.aborted) return;
-      await archive.finalize();
+      archive.finalize();
     } catch (error) {
       if (error.name === 'AbortError' || error.message === 'Client disconnected') return;
       if (error.code === 'CLI_REQUIRED') write('warn', 'web_download_too_large', { requestId: req.requestId, user: req.user, totalBytes: error.totalBytes, limitBytes: error.limitBytes });
