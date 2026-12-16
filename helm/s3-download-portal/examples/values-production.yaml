@@ -1,0 +1,74 @@
+replicaCount: 2
+
+image:
+  registry: registry.example.com
+  repository: platform/s3-download-portal
+  tag: "1.0.0"
+  pullPolicy: IfNotPresent
+
+imagePullSecrets:
+  - name: private-registry
+
+serviceAccount:
+  create: false
+  name: s3-download-portal
+
+terminationGracePeriodSeconds: 30
+shutdownTimeoutMs: 25000
+
+aws:
+  region: us-east-1
+
+auth:
+  userHeader: x-auth-request-email
+  jwtHeader: x-auth-request-access-token
+  jwtClaim: email
+  disabled: false
+
+bucketConfig:
+  buckets:
+    company-data:
+      label: Company data
+      description: Approved data products
+      prefixes:
+        - published/
+
+cliConfig:
+  users:
+    - analyst@example.com
+  durationSeconds: 3600
+  allowedBuckets:
+    - company-data
+
+accessRequest:
+  adminEmail: data-platform@example.com
+  fromEmail: s3-portal@example.com
+
+smtp:
+  host: smtp.example.com
+  port: 587
+  requireTls: true
+  username: s3-portal
+  existingSecret: s3-portal-smtp
+  passwordSecretKey: smtp-password
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: "1"
+    memory: 512Mi
+
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+
+networkPolicy:
+  ingressFrom:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: oauth2-proxy
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: oauth2-proxy

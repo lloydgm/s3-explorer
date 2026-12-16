@@ -1,0 +1,15 @@
+{{- if not .Values.bucketConfig.existingConfigMap }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "s3-download-portal.bucketConfigName" . }}
+  labels:
+    {{- include "s3-download-portal.labels" . | nindent 4 }}
+  {{- with .Values.bucketConfig.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+data:
+  {{ .Values.bucketConfig.fileName }}: |
+    {{- dict "buckets" .Values.bucketConfig.buckets | toPrettyJson | nindent 4 }}
+{{- end }}

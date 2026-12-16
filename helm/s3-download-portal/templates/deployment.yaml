@@ -1,0 +1,247 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "s3-download-portal.fullname" . }}
+  labels:
+    {{- include "s3-download-portal.labels" . | nindent 4 }}
+  {{- with .Values.deploymentAnnotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  revisionHistoryLimit: {{ .Values.revisionHistoryLimit }}
+  progressDeadlineSeconds: {{ .Values.progressDeadlineSeconds }}
+  minReadySeconds: {{ .Values.minReadySeconds }}
+  {{- if not .Values.autoscaling.enabled }}
+  replicas: {{ .Values.replicaCount }}
+  {{- end }}
+  {{- with .Values.strategy }}
+  strategy:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "s3-download-portal.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        checksum/bucket-config: {{ include (print $.Template.BasePath "/configmap-buckets.yaml") . | sha256sum }}
+        checksum/cli-config: {{ include (print $.Template.BasePath "/configmap-cli.yaml") . | sha256sum }}
+        checksum/smtp-secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      labels:
+        {{- include "s3-download-portal.labels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      serviceAccountName: {{ include "s3-download-portal.serviceAccountName" . }}
+      automountServiceAccountToken: {{ .Values.serviceAccount.automountServiceAccountToken }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
+      {{- with .Values.priorityClassName }}
+      priorityClassName: {{ . }}
+      {{- end }}
+      {{- with .Values.runtimeClassName }}
+      runtimeClassName: {{ . }}
+      {{- end }}
+      {{- with .Values.schedulerName }}
+      schedulerName: {{ . }}
+      {{- end }}
+      {{- with .Values.initContainers }}
+      initContainers:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: portal
+          image: {{ include "s3-download-portal.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          {{- with .Values.command }}
+          command:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.args }}
+          args:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.containerPort }}
+              protocol: TCP
+          env:
+            - name: PORT
+              value: {{ .Values.containerPort | quote }}
+            - name: SHUTDOWN_TIMEOUT_MS
+              value: {{ .Values.shutdownTimeoutMs | quote }}
+            - name: AWS_REGION
+              value: {{ .Values.aws.region | quote }}
+            - name: BUCKET_CONFIG_PATH
+              value: {{ include "s3-download-portal.bucketConfigPath" . | quote }}
+            - name: CLI_ALLOWLIST_PATH
+              value: {{ include "s3-download-portal.cliConfigPath" . | quote }}
+            - name: OAUTH_USER_HEADER
+              value: {{ .Values.auth.userHeader | quote }}
+            - name: OAUTH_JWT_HEADER
+              value: {{ .Values.auth.jwtHeader | quote }}
+            - name: OAUTH_JWT_CLAIM
+              value: {{ .Values.auth.jwtClaim | quote }}
+            - name: AUTH_DISABLED
+              value: {{ .Values.auth.disabled | quote }}
+            - name: AUTH_DISABLED_USER
+              value: {{ .Values.auth.disabledUser | quote }}
+            - name: ALLOW_CLI_WITH_AUTH_DISABLED
+              value: {{ .Values.auth.allowCliWithAuthDisabled | quote }}
+            - name: MAX_DOWNLOAD_BYTES
+              value: {{ .Values.download.maxBytes | quote }}
+            - name: MAX_ARCHIVE_OBJECTS
+              value: {{ .Values.download.maxArchiveObjects | quote }}
+            - name: MAX_CONCURRENT_ARCHIVES
+              value: {{ .Values.download.maxConcurrentArchives | quote }}
+            - name: ZIP_COMPRESSION_LEVEL
+              value: {{ .Values.download.zipCompressionLevel | quote }}
+            - name: ACCESS_REQUEST_COOLDOWN_SECONDS
+              value: {{ .Values.accessRequest.cooldownSeconds | quote }}
+            - name: SMTP_PORT
+              value: {{ .Values.smtp.port | quote }}
+            - name: SMTP_SECURE
+              value: {{ .Values.smtp.secure | quote }}
+            - name: SMTP_REQUIRE_TLS
+              value: {{ .Values.smtp.requireTls | quote }}
+            - name: SMTP_DISABLE_STARTTLS
+              value: {{ .Values.smtp.disableStartTls | quote }}
+            - name: SMTP_TLS_REJECT_UNAUTHORIZED
+              value: {{ .Values.smtp.tlsRejectUnauthorized | quote }}
+            {{- with .Values.aws.caBundlePath }}
+            - name: AWS_CA_BUNDLE
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.aws.s3Endpoint }}
+            - name: S3_ENDPOINT
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.aws.s3PresignEndpoint }}
+            - name: S3_PRESIGN_ENDPOINT
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.aws.stsEndpoint }}
+            - name: STS_ENDPOINT
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.accessRequest.adminEmail }}
+            - name: ACCESS_REQUEST_ADMIN_EMAIL
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.accessRequest.fromEmail }}
+            - name: ACCESS_REQUEST_FROM_EMAIL
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.smtp.host }}
+            - name: SMTP_HOST
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.smtp.tlsServername }}
+            - name: SMTP_TLS_SERVERNAME
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.smtp.caBundlePath }}
+            - name: SMTP_CA_BUNDLE
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.smtp.username }}
+            - name: SMTP_USER
+              value: {{ . | quote }}
+            {{- end }}
+            {{- if or .Values.smtp.existingSecret .Values.smtp.password }}
+            - name: SMTP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "s3-download-portal.smtpSecretName" . }}
+                  key: {{ .Values.smtp.passwordSecretKey }}
+            {{- end }}
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- with .Values.extraEnvFrom }}
+          envFrom:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            - name: bucket-config
+              mountPath: {{ .Values.bucketConfig.mountPath }}
+              readOnly: true
+            - name: cli-config
+              mountPath: {{ .Values.cliConfig.mountPath }}
+              readOnly: true
+            {{- with .Values.extraVolumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          {{- if .Values.probes.liveness.enabled }}
+          livenessProbe:
+            {{- omit .Values.probes.liveness "enabled" | toYaml | nindent 12 }}
+          {{- end }}
+          {{- if .Values.probes.readiness.enabled }}
+          readinessProbe:
+            {{- omit .Values.probes.readiness "enabled" | toYaml | nindent 12 }}
+          {{- end }}
+          {{- if .Values.probes.startup.enabled }}
+          startupProbe:
+            {{- omit .Values.probes.startup "enabled" | toYaml | nindent 12 }}
+          {{- end }}
+          {{- with .Values.lifecycle }}
+          lifecycle:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+        {{- with .Values.extraContainers }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      volumes:
+        - name: bucket-config
+          configMap:
+            name: {{ include "s3-download-portal.bucketConfigName" . }}
+            items:
+              - key: {{ .Values.bucketConfig.fileName }}
+                path: {{ .Values.bucketConfig.fileName }}
+        - name: cli-config
+          configMap:
+            name: {{ include "s3-download-portal.cliConfigName" . }}
+            items:
+              - key: {{ .Values.cliConfig.fileName }}
+                path: {{ .Values.cliConfig.fileName }}
+        {{- with .Values.extraVolumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.topologySpreadConstraints }}
+      topologySpreadConstraints:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.hostAliases }}
+      hostAliases:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.dnsConfig }}
+      dnsConfig:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>S3 Explorer</title>
+    <script src="/theme.js"></script>
+    <link rel="stylesheet" href="/styles.css">
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <a class="brand" href="/" aria-label="S3 Explorer home">
+          <span class="brand-mark" aria-hidden="true"><img src="/amazon-s3.svg" alt=""></span>
+          <span>S3 Explorer</span>
+        </a>
+        <div class="header-actions">
+          <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark mode" title="Switch to dark mode">
+            <svg id="theme-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4 15.2A8.5 8.5 0 0 1 8.8 3.6 9 9 0 1 0 20.4 15.2ZM12 20a7 7 0 0 1-5.1-11.8 10.5 10.5 0 0 0 8.9 8.9A7 7 0 0 1 12 20Z"/></svg>
+            <svg id="theme-sun" viewBox="0 0 24 24" aria-hidden="true" hidden><path d="M11 1h2v3h-2V1Zm0 19h2v3h-2v-3ZM3.5 4.9l1.4-1.4L7 5.6 5.6 7 3.5 4.9Zm13.5 13.5 1.4-1.4 2.1 2.1-1.4 1.4-2.1-2.1ZM1 11h3v2H1v-2Zm19 0h3v2h-3v-2ZM3.5 19.1 5.6 17 7 18.4l-2.1 2.1-1.4-1.4ZM17 5.6l2.1-2.1 1.4 1.4L18.4 7 17 5.6ZM12 6a6 6 0 1 1 0 12 6 6 0 0 1 0-12Zm0 2a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z"/></svg>
+          </button>
+          <div class="user-chip"><span class="user-dot" aria-hidden="true"></span><span id="identity">Connecting…</span></div>
+        </div>
+      </div>
+    </header>
+
+    <main class="page-shell">
+      <section class="bucket-panel" aria-labelledby="bucket-label">
+        <div class="bucket-copy">
+          <span class="section-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 6a3 3 0 0 1 3-3h4l2 2h6a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6Z"/></svg></span>
+          <div><label id="bucket-label" for="bucket">Bucket</label><p id="description">Choose a bucket to begin browsing.</p></div>
+        </div>
+        <div class="select-wrap">
+          <select id="bucket" aria-describedby="description"><option>Loading buckets…</option></select>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 9.5 5 5 5-5H7Z"/></svg>
+        </div>
+      </section>
+
+      <div class="explorer-layout" id="explorer-layout">
+        <aside class="tree-panel" id="tree-panel" aria-label="Folder tree">
+          <div class="tree-header">
+            <span>Folders</span>
+            <button class="tree-toggle" id="tree-collapse" type="button" aria-label="Hide folder tree" title="Hide folder tree">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6-6 6 6 6 1.5-1.5-4.5-4.5L16 7.5 14.5 6Z"/></svg>
+            </button>
+          </div>
+          <nav class="tree-scroll" aria-label="S3 folders">
+            <ul class="folder-tree" id="folder-tree" role="tree"></ul>
+          </nav>
+        </aside>
+
+        <section class="explorer-card" aria-label="S3 objects">
+        <div class="path-bar"><span class="path-label">Path</span><code id="prefix">Loading…</code></div>
+        <div class="action-bar">
+          <div class="primary-actions">
+            <button class="button button-icon" id="tree-expand" hidden aria-label="Show folder tree" title="Show folder tree"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6L8 16.5l4.5-4.5L8 7.5 9.5 6Z"/></svg></button>
+            <button class="button button-icon" id="up" disabled aria-label="Go up a folder" title="Go up a folder"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 10l6 6v-4h7a3 3 0 0 1 3 3v5h2v-5a5 5 0 0 0-5-5H9V4Z"/></svg></button>
+            <button class="button button-primary" id="download-selected" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3h2v10.17l3.59-3.58L18 11l-6 6-6-6 1.41-1.41L11 13.17V3ZM5 19h14v2H5v-2Z"/></svg>Download selected</button>
+            <button class="button" id="copy-arn" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7V3h13v13h-4v5H3V7h5Zm2 0h7v7h2V5h-9v2Zm5 2H5v10h10V9Z"/></svg>Copy ARN</button>
+          </div>
+          <div class="selection-meta"><span id="selection-count">No items selected</span><span id="copy-status" role="status" aria-live="polite"></span></div>
+        </div>
+        <div id="status" class="status-message" role="status" aria-live="polite"></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th class="select-column"><span class="sr-only">Select</span></th><th>Name</th><th>Size</th><th>Last modified</th></tr></thead>
+            <tbody id="objects"><tr><td colspan="4" class="empty-state">Loading objects…</td></tr></tbody>
+          </table>
+        </div>
+        </section>
+      </div>
+
+      <iframe name="download-frame" hidden></iframe>
+      <section id="credentials" class="credentials-card" hidden>
+        <div class="credentials-copy">
+          <span class="section-icon section-icon-warm" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 10V7a5 5 0 0 1 10 0v3h1a2 2 0 0 1 2 2v8H4v-8a2 2 0 0 1 2-2h1Zm2 0h6V7a3 3 0 0 0-6 0v3Zm3 3a2 2 0 0 0-1 3.73V18h2v-1.27A2 2 0 0 0 12 13Z"/></svg></span>
+          <div><h2>Command-line access</h2><p>Generate a short-lived AWS profile for approved CLI workflows.</p></div>
+        </div>
+        <button class="button" id="request-credentials">Generate credentials</button>
+        <pre id="credential-output" hidden></pre>
+      </section>
+
+      <section id="access-request" class="access-card" hidden>
+        <div class="access-heading">
+          <span class="section-icon section-icon-warm" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2a5 5 0 0 1 5 5v2h1a3 3 0 0 1 3 3v8H3v-8a3 3 0 0 1 3-3h1V7a5 5 0 0 1 5-5Zm3 7V7a3 3 0 0 0-6 0v2h6Zm-3 3a2 2 0 0 0-1 3.73V17h2v-1.27A2 2 0 0 0 12 12Z"/></svg></span>
+          <div><h2>Need command-line access?</h2><p>Tell your administrator what you need. Approval is required before temporary AWS credentials can be generated.</p></div>
+        </div>
+        <form id="access-request-form">
+          <div class="form-grid">
+            <label><span>First name</span><input id="request-first-name" name="firstName" autocomplete="given-name" maxlength="100" required></label>
+            <label><span>Last name</span><input id="request-last-name" name="lastName" autocomplete="family-name" maxlength="100" required></label>
+            <label class="form-wide"><span>Email address</span><input id="request-email" name="email" type="email" autocomplete="email" required></label>
+            <label class="form-wide"><span>Reason for requesting access</span><textarea id="request-reason" name="reason" rows="4" minlength="10" maxlength="4000" placeholder="Describe the data and CLI workflow you need access for…" required></textarea></label>
+          </div>
+          <div class="form-actions"><button class="button button-primary" id="submit-access-request" type="submit">Send access request</button><span id="access-request-status" role="status" aria-live="polite"></span></div>
+        </form>
+      </section>
+    </main>
+    <script src="/cli-output.js"></script>
+    <script src="/app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,210 @@
+# Number of application pods. Ignored when autoscaling.enabled is true.
+replicaCount: 2
+
+image:
+  # Set registry independently from repository and tag, for example
+  # registry.example.com, platform/s3-download-portal, and 1.2.3.
+  registry: registry.example.com
+  repository: s3-download-portal
+  tag: "1.0.0"
+  digest: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+deploymentAnnotations: {}
+commonLabels: {}
+podAnnotations: {}
+podLabels: {}
+
+serviceAccount:
+  create: true
+  automountServiceAccountToken: true
+  # Add the annotation required by your workload-identity integration, such as
+  # eks.amazonaws.com/role-arn for EKS IRSA.
+  annotations: {}
+  labels: {}
+  name: ""
+
+podSecurityContext:
+  runAsNonRoot: true
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+containerPort: 3000
+
+service:
+  type: ClusterIP
+  port: 80
+  annotations: {}
+  labels: {}
+  clusterIP: ""
+  nodePort: ""
+  loadBalancerClass: ""
+  loadBalancerIP: ""
+  loadBalancerSourceRanges: []
+  externalTrafficPolicy: ""
+  sessionAffinity: ""
+  ipFamilyPolicy: ""
+  ipFamilies: []
+
+resources: {}
+
+strategy:
+  type: RollingUpdate
+  rollingUpdate:
+    maxUnavailable: 0
+    maxSurge: 1
+
+terminationGracePeriodSeconds: 30
+shutdownTimeoutMs: 25000
+revisionHistoryLimit: 10
+progressDeadlineSeconds: 600
+minReadySeconds: 0
+priorityClassName: ""
+runtimeClassName: ""
+schedulerName: ""
+nodeSelector: {}
+tolerations: []
+affinity: {}
+topologySpreadConstraints: []
+hostAliases: []
+dnsConfig: {}
+
+probes:
+  liveness:
+    enabled: true
+    httpGet:
+      path: /healthz
+      port: http
+    initialDelaySeconds: 10
+    periodSeconds: 20
+    timeoutSeconds: 2
+    failureThreshold: 3
+  readiness:
+    enabled: true
+    httpGet:
+      path: /readyz
+      port: http
+    initialDelaySeconds: 3
+    periodSeconds: 10
+    timeoutSeconds: 2
+    failureThreshold: 3
+  startup:
+    enabled: false
+    httpGet:
+      path: /healthz
+      port: http
+    periodSeconds: 5
+    failureThreshold: 30
+
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 70
+  targetMemoryUtilizationPercentage: ""
+  behavior: {}
+
+podDisruptionBudget:
+  enabled: false
+  minAvailable: 1
+  maxUnavailable: ""
+
+networkPolicy:
+  enabled: true
+  ingressFrom:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: oauth2-proxy
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: oauth2-proxy
+  additionalIngress: []
+  egress: []
+
+# Application configuration. Empty endpoint and CA values are omitted from the
+# pod environment so the AWS SDK retains its normal defaults.
+aws:
+  region: us-east-1
+  caBundlePath: ""
+  s3Endpoint: ""
+  s3PresignEndpoint: ""
+  stsEndpoint: ""
+
+auth:
+  userHeader: x-auth-request-email
+  jwtHeader: x-auth-request-access-token
+  jwtClaim: email
+  disabled: false
+  disabledUser: local-user
+  allowCliWithAuthDisabled: false
+
+download:
+  maxBytes: "2147483648"
+  maxArchiveObjects: 100
+  maxConcurrentArchives: 2
+  zipCompressionLevel: 0
+
+accessRequest:
+  adminEmail: ""
+  fromEmail: ""
+  cooldownSeconds: 300
+
+smtp:
+  host: ""
+  port: 587
+  secure: false
+  requireTls: false
+  disableStartTls: false
+  tlsRejectUnauthorized: true
+  tlsServername: ""
+  caBundlePath: ""
+  username: ""
+  # Prefer existingSecret. Inline password creates a release-managed Secret and
+  # is retained in Helm release metadata.
+  password: ""
+  existingSecret: ""
+  passwordSecretKey: smtp-password
+  secretAnnotations: {}
+
+bucketConfig:
+  existingConfigMap: ""
+  annotations: {}
+  mountPath: /app/config/buckets
+  fileName: buckets.json
+  pathOverride: ""
+  # Secure default: no bucket is exposed until it is explicitly configured.
+  buckets: {}
+
+cliConfig:
+  existingConfigMap: ""
+  annotations: {}
+  mountPath: /app/config/cli
+  fileName: cli-allowlist.json
+  pathOverride: ""
+  # Secure defaults: no user can mint CLI credentials and no bucket is in the
+  # issued session policy until explicitly configured.
+  users: []
+  durationSeconds: 3600
+  allowedBuckets: []
+
+# Escape hatches for organization-specific configuration.
+command: []
+args: []
+extraEnv: []
+extraEnvFrom: []
+extraVolumes: []
+extraVolumeMounts: []
+initContainers: []
+extraContainers: []
+lifecycle: {}

@@ -1,0 +1,12 @@
+node_modules
+.git
+.github
+.gitlab-ci.yml
+.env
+.env.*
+coverage
+*.log
+*.zip
+README.md
+helm
+local

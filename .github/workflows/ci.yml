@@ -1,0 +1,113 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  APP_IMAGE: s3-download-portal:${{ github.sha }}
+  HELM_IMAGE: alpine/helm:4.3.0@sha256:a6cf54599ccb99d90cf0712b30f03fdb3cab062e6b94e0418cc4db7e8a1464b2
+  TRIVY_IMAGE: aquasec/trivy:0.74.0@sha256:62b1e65e8869bc4b4c6aa4fa2b21595256c7c2f6018a9d9ad61caf87187c1969
+
+jobs:
+  test:
+    name: Test and dependency audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install exact dependencies
+        run: npm ci
+
+      - name: Run syntax checks and tests
+        run: npm run test:ci
+
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Lint Helm chart
+        run: docker run --rm --volume "$PWD:/src:ro" "$HELM_IMAGE" lint /src/helm/s3-download-portal
+
+      - name: Render Helm chart
+        run: |
+          docker run --rm --volume "$PWD:/src:ro" "$HELM_IMAGE" template test /src/helm/s3-download-portal > /dev/null
+          docker run --rm --volume "$PWD:/src:ro" "$HELM_IMAGE" template production /src/helm/s3-download-portal \
+            --values /src/helm/s3-download-portal/examples/values-production.yaml \
+            --set image.registry=registry.internal.example \
+            --set image.repository=data/s3-portal \
+            --set-string image.tag=ci-test > /dev/null
+
+  container:
+    name: Build, smoke test, and scan image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+
+      - name: Build test stage
+        run: docker build --target test --tag s3-download-portal:test .
+
+      - name: Build runtime image
+        run: docker build --target runtime --tag "$APP_IMAGE" .
+
+      - name: Smoke test runtime image
+        run: |
+          docker run --detach --name s3-portal-smoke \
+            --env AUTH_DISABLED=true \
+            --publish 127.0.0.1:3000:3000 \
+            "$APP_IMAGE"
+          trap 'docker logs s3-portal-smoke; docker rm --force s3-portal-smoke' EXIT
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:3000/api/me > /dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          exit 1
+
+      - name: Scan runtime image
+        run: |
+          docker save --output /tmp/s3-download-portal.tar "$APP_IMAGE"
+          docker run --rm \
+            --volume /tmp/s3-download-portal.tar:/scan/image.tar:ro \
+            "$TRIVY_IMAGE" image \
+            --input /scan/image.tar \
+            --exit-code 1 \
+            --ignore-unfixed \
+            --severity HIGH,CRITICAL
+
+  repository-security:
+    name: Scan dependencies, configuration, and secrets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+
+      - name: Scan repository
+        run: |
+          docker run --rm \
+            --volume "$PWD:/workspace:ro" \
+            "$TRIVY_IMAGE" filesystem \
+            --exit-code 1 \
+            --ignore-unfixed \
+            --scanners vuln,misconfig,secret \
+            --severity HIGH,CRITICAL \
+            /workspace

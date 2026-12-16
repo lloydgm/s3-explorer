@@ -1,0 +1,19 @@
+{{- if not .Values.cliConfig.existingConfigMap }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "s3-download-portal.cliConfigName" . }}
+  labels:
+    {{- include "s3-download-portal.labels" . | nindent 4 }}
+  {{- with .Values.cliConfig.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+data:
+  {{ .Values.cliConfig.fileName }}: |
+    {{- dict
+      "users" .Values.cliConfig.users
+      "durationSeconds" .Values.cliConfig.durationSeconds
+      "allowedBuckets" .Values.cliConfig.allowedBuckets
+      | toPrettyJson | nindent 4 }}
+{{- end }}

@@ -1,0 +1,62 @@
+name: s3-explorer
+services:
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+  localstack:
+    image: localstack/localstack:3.8
+    environment:
+      SERVICES: s3,sts
+      DEFAULT_REGION: us-east-1
+    ports:
+      - "4566:4566"
+    volumes:
+      - "./init:/etc/localstack/init/ready.d:ro"
+      - "localstack-data:/var/lib/localstack"
+      - "/var/run/docker.sock:/var/run/docker.sock"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4566/_localstack/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  portal:
+    build: ..
+    environment:
+      AWS_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      # Simulates the role ARN injected by EKS IRSA in production.
+      AWS_ROLE_ARN: arn:aws:iam::000000000000:role/S3DownloadPortalLocalRole
+      SHUTDOWN_TIMEOUT_MS: "25000"
+      S3_ENDPOINT: http://localstack:4566
+      S3_PRESIGN_ENDPOINT: http://localhost:4566
+      STS_ENDPOINT: http://localstack:4566
+      BUCKET_CONFIG_PATH: /app/config/buckets.json
+      CLI_ALLOWLIST_PATH: /app/config/cli-allowlist.json
+      OAUTH_USER_HEADER: x-user-email
+      # Local development only. Never add this to a deployed manifest.
+      AUTH_DISABLED: "true"
+      ACCESS_REQUEST_ADMIN_EMAIL: admin@example.test
+      ACCESS_REQUEST_FROM_EMAIL: s3-explorer@example.test
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_SECURE: "false"
+      SMTP_DISABLE_STARTTLS: "true"
+      ALLOW_CLI_WITH_AUTH_DISABLED: "true"
+      MAX_DOWNLOAD_BYTES: "2147483648"
+      MAX_ARCHIVE_OBJECTS: "100"
+      MAX_CONCURRENT_ARCHIVES: "2"
+      ZIP_COMPRESSION_LEVEL: "0"
+    ports:
+      - "3000:3000"
+    volumes:
+      - "../config:/app/config:ro"
+    depends_on:
+      localstack:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+volumes:
+  localstack-data:

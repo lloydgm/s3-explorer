@@ -1,0 +1,13 @@
+{
+  "buckets": {
+    "example-data-lake": {
+      "label": "Product data lake",
+      "description": "Curated product and reference data",
+      "prefixes": ["published/"]
+    },
+    "example-reports": {
+      "label": "Business reports",
+      "description": "Approved reports for download"
+    }
+  }
+}

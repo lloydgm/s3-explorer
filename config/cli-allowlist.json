@@ -1,0 +1,5 @@
+{
+  "users": ["analyst@example.com", "local-user"],
+  "durationSeconds": 3600,
+  "allowedBuckets": ["example-data-lake", "example-reports"]
+}
