@@ -159,7 +159,7 @@ function makeApp({ s3, sts, mailer, config, env = process.env, lifecycle = { rea
       res.set('Cache-Control', 'no-store').json({
         accessKeyId: credentials.AccessKeyId, secretAccessKey: credentials.SecretAccessKey,
         sessionToken: credentials.SessionToken, expiration: credentials.Expiration,
-        profileSnippet: `[profile s3-portal]\naws_access_key_id = ${credentials.AccessKeyId}\naws_secret_access_key = ${credentials.SecretAccessKey}\naws_session_token = ${credentials.SessionToken}`,
+        profileSnippet: `[profile s3-explorer]\naws_access_key_id = ${credentials.AccessKeyId}\naws_secret_access_key = ${credentials.SecretAccessKey}\naws_session_token = ${credentials.SessionToken}`,
         allowedBuckets: config.cliConfig.allowedBuckets
       });
     } catch (error) { next(error); }

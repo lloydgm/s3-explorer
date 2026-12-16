@@ -1,6 +1,6 @@
 apiVersion: v2
-name: s3-download-portal
-description: OAuth-protected S3 browser, download portal, and temporary credential broker
+name: s3-explorer
+description: A secure, read-only web interface for browsing and downloading Amazon S3 objects
 type: application
 version: 0.1.0
 appVersion: "1.0.0"

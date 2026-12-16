@@ -119,7 +119,7 @@ async function init() {
   try {
     const [me, buckets] = await Promise.all([request('/api/me'), request('/api/buckets')]);
     $('identity').textContent = me.user; state.user = me.user; state.buckets = buckets;
-    if (!buckets.length) throw new Error('No S3 buckets are configured for this portal.');
+    if (!buckets.length) throw new Error('No S3 buckets are configured for S3 Explorer.');
     renderBuckets(); state.bucket = buckets[0].name; $('description').textContent = buckets[0].description || ''; renderTree();
     $('credentials').hidden = false;
     await loadObjects();

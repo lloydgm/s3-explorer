@@ -1,10 +1,10 @@
 {{/* Expand the chart name. */}}
-{{- define "s3-download-portal.name" -}}
+{{- define "s3-explorer.name" -}}
 {{- default .Chart.Name .Values.nameOverride | trunc 63 | trimSuffix "-" }}
 {{- end }}
 
 {{/* Create a release-qualified name. */}}
-{{- define "s3-download-portal.fullname" -}}
+{{- define "s3-explorer.fullname" -}}
 {{- if .Values.fullnameOverride }}
 {{- .Values.fullnameOverride | trunc 63 | trimSuffix "-" }}
 {{- else }}
@@ -17,18 +17,18 @@
 {{- end }}
 {{- end }}
 
-{{- define "s3-download-portal.chart" -}}
+{{- define "s3-explorer.chart" -}}
 {{- printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" | trunc 63 | trimSuffix "-" }}
 {{- end }}
 
-{{- define "s3-download-portal.selectorLabels" -}}
-app.kubernetes.io/name: {{ include "s3-download-portal.name" . }}
+{{- define "s3-explorer.selectorLabels" -}}
+app.kubernetes.io/name: {{ include "s3-explorer.name" . }}
 app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
 
-{{- define "s3-download-portal.labels" -}}
-helm.sh/chart: {{ include "s3-download-portal.chart" . }}
-{{ include "s3-download-portal.selectorLabels" . }}
+{{- define "s3-explorer.labels" -}}
+helm.sh/chart: {{ include "s3-explorer.chart" . }}
+{{ include "s3-explorer.selectorLabels" . }}
 app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
 app.kubernetes.io/managed-by: {{ .Release.Service }}
 {{- with .Values.commonLabels }}
@@ -36,15 +36,15 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
 {{- end }}
 {{- end }}
 
-{{- define "s3-download-portal.serviceAccountName" -}}
+{{- define "s3-explorer.serviceAccountName" -}}
 {{- if .Values.serviceAccount.create }}
-{{- default (include "s3-download-portal.fullname" .) .Values.serviceAccount.name }}
+{{- default (include "s3-explorer.fullname" .) .Values.serviceAccount.name }}
 {{- else }}
 {{- default "default" .Values.serviceAccount.name }}
 {{- end }}
 {{- end }}
 
-{{- define "s3-download-portal.image" -}}
+{{- define "s3-explorer.image" -}}
 {{- $repository := .Values.image.repository -}}
 {{- if .Values.image.registry -}}
 {{- $repository = printf "%s/%s" (trimSuffix "/" .Values.image.registry) (trimPrefix "/" $repository) -}}
@@ -56,22 +56,22 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
 {{- end -}}
 {{- end }}
 
-{{- define "s3-download-portal.bucketConfigName" -}}
-{{- default (printf "%s-buckets" (include "s3-download-portal.fullname" .)) .Values.bucketConfig.existingConfigMap -}}
+{{- define "s3-explorer.bucketConfigName" -}}
+{{- default (printf "%s-buckets" (include "s3-explorer.fullname" .)) .Values.bucketConfig.existingConfigMap -}}
 {{- end }}
 
-{{- define "s3-download-portal.cliConfigName" -}}
-{{- default (printf "%s-cli" (include "s3-download-portal.fullname" .)) .Values.cliConfig.existingConfigMap -}}
+{{- define "s3-explorer.cliConfigName" -}}
+{{- default (printf "%s-cli" (include "s3-explorer.fullname" .)) .Values.cliConfig.existingConfigMap -}}
 {{- end }}
 
-{{- define "s3-download-portal.smtpSecretName" -}}
-{{- default (printf "%s-smtp" (include "s3-download-portal.fullname" .)) .Values.smtp.existingSecret -}}
+{{- define "s3-explorer.smtpSecretName" -}}
+{{- default (printf "%s-smtp" (include "s3-explorer.fullname" .)) .Values.smtp.existingSecret -}}
 {{- end }}
 
-{{- define "s3-download-portal.bucketConfigPath" -}}
+{{- define "s3-explorer.bucketConfigPath" -}}
 {{- default (printf "%s/%s" (trimSuffix "/" .Values.bucketConfig.mountPath) .Values.bucketConfig.fileName) .Values.bucketConfig.pathOverride -}}
 {{- end }}
 
-{{- define "s3-download-portal.cliConfigPath" -}}
+{{- define "s3-explorer.cliConfigPath" -}}
 {{- default (printf "%s/%s" (trimSuffix "/" .Values.cliConfig.mountPath) .Values.cliConfig.fileName) .Values.cliConfig.pathOverride -}}
 {{- end }}

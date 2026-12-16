@@ -1,9 +1,9 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "s3-download-portal.fullname" . }}
+  name: {{ include "s3-explorer.fullname" . }}
   labels:
-    {{- include "s3-download-portal.labels" . | nindent 4 }}
+    {{- include "s3-explorer.labels" . | nindent 4 }}
   {{- with .Values.deploymentAnnotations }}
   annotations:
     {{- toYaml . | nindent 4 }}
@@ -21,7 +21,7 @@ spec:
   {{- end }}
   selector:
     matchLabels:
-      {{- include "s3-download-portal.selectorLabels" . | nindent 6 }}
+      {{- include "s3-explorer.selectorLabels" . | nindent 6 }}
   template:
     metadata:
       annotations:
@@ -32,12 +32,12 @@ spec:
         {{- toYaml . | nindent 8 }}
         {{- end }}
       labels:
-        {{- include "s3-download-portal.labels" . | nindent 8 }}
+        {{- include "s3-explorer.labels" . | nindent 8 }}
         {{- with .Values.podLabels }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
     spec:
-      serviceAccountName: {{ include "s3-download-portal.serviceAccountName" . }}
+      serviceAccountName: {{ include "s3-explorer.serviceAccountName" . }}
       automountServiceAccountToken: {{ .Values.serviceAccount.automountServiceAccountToken }}
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
@@ -60,8 +60,8 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       containers:
-        - name: portal
-          image: {{ include "s3-download-portal.image" . | quote }}
+        - name: s3-explorer
+          image: {{ include "s3-explorer.image" . | quote }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           {{- with .Values.command }}
           command:
@@ -83,9 +83,9 @@ spec:
             - name: AWS_REGION
               value: {{ .Values.aws.region | quote }}
             - name: BUCKET_CONFIG_PATH
-              value: {{ include "s3-download-portal.bucketConfigPath" . | quote }}
+              value: {{ include "s3-explorer.bucketConfigPath" . | quote }}
             - name: CLI_ALLOWLIST_PATH
-              value: {{ include "s3-download-portal.cliConfigPath" . | quote }}
+              value: {{ include "s3-explorer.cliConfigPath" . | quote }}
             - name: OAUTH_USER_HEADER
               value: {{ .Values.auth.userHeader | quote }}
             - name: OAUTH_JWT_HEADER
@@ -162,7 +162,7 @@ spec:
             - name: SMTP_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "s3-download-portal.smtpSecretName" . }}
+                  name: {{ include "s3-explorer.smtpSecretName" . }}
                   key: {{ .Values.smtp.passwordSecretKey }}
             {{- end }}
             {{- with .Values.extraEnv }}
@@ -208,13 +208,13 @@ spec:
       volumes:
         - name: bucket-config
           configMap:
-            name: {{ include "s3-download-portal.bucketConfigName" . }}
+            name: {{ include "s3-explorer.bucketConfigName" . }}
             items:
               - key: {{ .Values.bucketConfig.fileName }}
                 path: {{ .Values.bucketConfig.fileName }}
         - name: cli-config
           configMap:
-            name: {{ include "s3-download-portal.cliConfigName" . }}
+            name: {{ include "s3-explorer.cliConfigName" . }}
             items:
               - key: {{ .Values.cliConfig.fileName }}
                 path: {{ .Values.cliConfig.fileName }}

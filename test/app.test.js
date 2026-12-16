@@ -89,5 +89,5 @@ test('credential endpoint returns the allowed buckets used by CLI examples', asy
   assert.equal(response.status, 200);
   assert.match(response.headers.get('cache-control'), /no-store/);
   assert.deepEqual(body.allowedBuckets, ['example-data-lake']);
-  assert.match(body.profileSnippet, /^\[profile s3-portal\]/);
+  assert.match(body.profileSnippet, /^\[profile s3-explorer\]/);
 });

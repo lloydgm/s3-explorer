@@ -3,9 +3,9 @@ replicaCount: 2
 
 image:
   # Set registry independently from repository and tag, for example
-  # registry.example.com, platform/s3-download-portal, and 1.2.3.
+  # registry.example.com, platform/s3-explorer, and 1.2.3.
   registry: registry.example.com
-  repository: s3-download-portal
+  repository: s3-explorer
   tag: "1.0.0"
   digest: ""
   pullPolicy: IfNotPresent

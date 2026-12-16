@@ -39,7 +39,7 @@ test('assumes the role ARN injected for the service account', async () => {
     }
   };
   const service = createStsService(client, {
-    AWS_ROLE_ARN: ' arn:aws:iam::123456789012:role/S3DownloadPortalPodRole '
+    AWS_ROLE_ARN: ' arn:aws:iam::123456789012:role/S3ExplorerPodRole '
   });
 
   const credentials = await service.credentialsFor('analyst@example.com', {
@@ -47,8 +47,8 @@ test('assumes the role ARN injected for the service account', async () => {
     allowedBuckets: ['one-bucket']
   });
 
-  assert.equal(input.RoleArn, 'arn:aws:iam::123456789012:role/S3DownloadPortalPodRole');
-  assert.equal(input.RoleSessionName, 's3-portal-analyst@example.com');
+  assert.equal(input.RoleArn, 'arn:aws:iam::123456789012:role/S3ExplorerPodRole');
+  assert.equal(input.RoleSessionName, 's3-explorer-analyst@example.com');
   assert.equal(input.SourceIdentity, 'analyst@example.com');
   assert.equal(input.DurationSeconds, 1800);
   assert.equal(credentials.AccessKeyId, 'temporary');

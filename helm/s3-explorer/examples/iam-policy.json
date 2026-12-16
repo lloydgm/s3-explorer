@@ -16,7 +16,7 @@
       "Sid": "IssueRestrictedCliSessionsFromWorkloadRole",
       "Effect": "Allow",
       "Action": ["sts:AssumeRole", "sts:SetSourceIdentity"],
-      "Resource": "arn:aws:iam::123456789012:role/S3DownloadPortalPodRole"
+      "Resource": "arn:aws:iam::123456789012:role/S3ExplorerPodRole"
     }
   ]
 }

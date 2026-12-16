@@ -1,9 +1,9 @@
 {
-  "name": "s3-download-portal",
+  "name": "s3-explorer",
   "version": "1.0.0",
   "private": true,
   "license": "Apache-2.0",
-  "description": "OAuth-protected S3 object browser and short-lived credential broker",
+  "description": "A secure, read-only web interface for browsing and downloading Amazon S3 objects",
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",

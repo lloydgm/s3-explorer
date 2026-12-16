@@ -19,7 +19,7 @@ function createStsService(client = new STSClient({
       const safeName = user.replace(/[^A-Za-z0-9+=,.@_-]/g, '_').slice(0, 48);
       const result = await client.send(new AssumeRoleCommand({
         RoleArn: roleArn,
-        RoleSessionName: `s3-portal-${safeName}`,
+        RoleSessionName: `s3-explorer-${safeName}`,
         SourceIdentity: safeName,
         DurationSeconds: duration,
         Policy: sessionPolicy(config.allowedBuckets || [])

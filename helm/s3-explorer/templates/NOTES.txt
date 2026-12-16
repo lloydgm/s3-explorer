@@ -1,10 +1,10 @@
-S3 Download Portal has been installed.
+S3 Explorer has been installed.
 
 Service:
-  {{ include "s3-download-portal.fullname" . }}:{{ .Values.service.port }}
+  {{ include "s3-explorer.fullname" . }}:{{ .Values.service.port }}
 
 Image:
-  {{ include "s3-download-portal.image" . }}
+  {{ include "s3-explorer.image" . }}
 
 The chart intentionally creates no Ingress because the application trusts
 identity headers from oauth2-proxy. Route traffic through your authenticated

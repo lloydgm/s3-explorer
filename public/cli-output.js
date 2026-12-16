@@ -3,7 +3,7 @@ function shellQuote(value) {
 }
 
 function formatCredentialOutput(credentials, context = {}) {
-  const profile = 's3-portal';
+  const profile = 's3-explorer';
   const allowedBuckets = Array.isArray(credentials.allowedBuckets) ? credentials.allowedBuckets : [];
   const bucket = allowedBuckets.includes(context.bucket) ? context.bucket : allowedBuckets[0];
   const prefix = bucket === context.bucket && typeof context.prefix === 'string' ? context.prefix : '';

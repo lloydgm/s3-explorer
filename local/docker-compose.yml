@@ -21,14 +21,15 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
-  portal:
+  s3-explorer:
+    image: s3-explorer:local
     build: ..
     environment:
       AWS_REGION: us-east-1
       AWS_ACCESS_KEY_ID: test
       AWS_SECRET_ACCESS_KEY: test
       # Simulates the role ARN injected by EKS IRSA in production.
-      AWS_ROLE_ARN: arn:aws:iam::000000000000:role/S3DownloadPortalLocalRole
+      AWS_ROLE_ARN: arn:aws:iam::000000000000:role/S3ExplorerLocalRole
       SHUTDOWN_TIMEOUT_MS: "25000"
       S3_ENDPOINT: http://localstack:4566
       S3_PRESIGN_ENDPOINT: http://localhost:4566

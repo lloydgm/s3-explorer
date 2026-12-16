@@ -1,8 +1,10 @@
-# S3 Download Portal
+# S3 Explorer
 
-A self-service Node.js portal for browsing and downloading objects from an explicit allowlist of S3 buckets available to a Kubernetes workload role. End users authenticate through oauth2-proxy, so the application does not require individual long-lived IAM access keys.
+A secure, read-only web interface for browsing and downloading Amazon S3 objects.
 
-The portal can also issue tightly scoped, short-lived AWS CLI credentials to approved users. Users who are not approved can submit an access request to an administrator by email.
+S3 Explorer runs on Node.js and lists only the buckets you configure. The Kubernetes workload role controls access to those buckets. Users sign in through oauth2-proxy and do not need individual long-lived IAM access keys.
+
+S3 Explorer can also issue tightly scoped, short-lived AWS CLI credentials to approved users. Users who are not approved can submit an access request to an administrator by email.
 
 ## Contents
 
@@ -40,21 +42,21 @@ The portal can also issue tightly scoped, short-lived AWS CLI credentials to app
 flowchart LR
     User[Browser or AWS CLI]
     Proxy[oauth2-proxy]
-    Portal[S3 Download Portal]
+    Explorer[S3 Explorer]
     Config[ConfigMaps]
     S3[Amazon S3]
     STS[AWS STS]
     SMTP[SMTP relay]
 
-    User --> Proxy --> Portal
-    Config --> Portal
-    Portal --> S3
-    Portal --> STS
-    Portal --> SMTP
-    Portal -. presigned URL .-> User
+    User --> Proxy --> Explorer
+    Config --> Explorer
+    Explorer --> S3
+    Explorer --> STS
+    Explorer --> SMTP
+    Explorer -. presigned URL .-> User
 ```
 
-The bucket configuration defines what the portal presents and may further restrict prefixes. AWS IAM remains the authorization boundary and must independently grant the workload role access to every configured bucket.
+The bucket configuration defines what S3 Explorer presents and may further restrict prefixes. AWS IAM remains the authorization boundary and must independently grant the workload role access to every configured bucket.
 
 ## Quick start
 
@@ -71,7 +73,7 @@ docker compose -f local/docker-compose.yml up --build
 
 Open:
 
-- Portal: <http://localhost:3000>
+- S3 Explorer: <http://localhost:3000>
 - Mailpit inbox: <http://localhost:8025>
 
 LocalStack creates sample buckets, folders, and objects automatically. Authentication is disabled and AWS credentials are test-only values in this environment. Do not expose the local stack outside a developer workstation.
@@ -113,7 +115,7 @@ For a private AWS endpoint or TLS-inspecting proxy, mount the organization CA fi
 | `AUTH_DISABLED_USER` | `local-user` | Identity assigned while authentication is disabled. |
 | `ALLOW_CLI_WITH_AUTH_DISABLED` | `false` | Allows an allowlisted local identity to request CLI credentials. Never enable this in a deployed environment. |
 
-The fallback JWT is decoded but not independently verified because oauth2-proxy is expected to validate it. The portal must therefore be unreachable except through the proxy, and the proxy or ingress must remove client-supplied identity and token headers before setting trusted values.
+The fallback JWT is decoded but not independently verified because oauth2-proxy is expected to validate it. S3 Explorer must therefore be unreachable except through the proxy, and the proxy or ingress must remove client-supplied identity and token headers before setting trusted values.
 
 ### Download limits
 
@@ -124,7 +126,7 @@ The fallback JWT is decoded but not independently verified because oauth2-proxy 
 | `MAX_CONCURRENT_ARCHIVES` | `2` | Active ZIP streams allowed per application replica. |
 | `ZIP_COMPRESSION_LEVEL` | `0` | Compression level from 0–9; store mode (`0`) minimizes CPU for large or compressed files. |
 
-The server checks authoritative S3 object sizes before starting. Oversized selections instruct the user to use temporary CLI credentials. A direct object download uses S3, while a ZIP archive passes through the portal one object stream at a time and is aborted when the browser disconnects.
+The server checks authoritative S3 object sizes before starting. Oversized selections instruct the user to use temporary CLI credentials. A direct object download uses S3, while a ZIP archive passes through S3 Explorer one object stream at a time and is aborted when the browser disconnects.
 
 ### Access-request email
 
@@ -172,7 +174,7 @@ The CLI-access request form appears only after credential generation is denied. 
 }
 ```
 
-The keys under `buckets` are the portal's bucket allowlist. Only those buckets appear in the dropdown; the workload role must independently have `s3:ListBucket` and `s3:GetObject` permissions for them. An optional `prefixes` list further restricts browsing and web downloads for that bucket.
+The keys under `buckets` define the bucket allowlist. Only those buckets appear in the dropdown; the workload role must independently have `s3:ListBucket` and `s3:GetObject` permissions for them. An optional `prefixes` list further restricts browsing and web downloads for that bucket.
 
 ### CLI allowlist
 
@@ -188,41 +190,43 @@ The keys under `buckets` are the portal's bucket allowlist. Only those buckets a
 
 Identities are compared case-insensitively. Session duration is clamped to 15–60 minutes. The application uses the `AWS_ROLE_ARN` injected by EKS IRSA and the AWS SDK's injected workload credentials to assume a restricted session of the ServiceAccount role. No CLI role ARN is supplied through `cliConfig` or its ConfigMap. The application attaches an inline STS session policy limited to `s3:ListBucket` and `s3:GetObject` on `allowedBuckets`; the resulting permissions are the intersection of this policy and the ServiceAccount role's own policy.
 
-The Helm chart renders both JSON documents from `bucketConfig` and `cliConfig` in [`values.yaml`](helm/s3-download-portal/values.yaml). It also supports externally managed ConfigMaps through `bucketConfig.existingConfigMap` and `cliConfig.existingConfigMap`. Chart-managed configuration changes update Deployment checksums and automatically roll the pods so the files are reloaded.
+The Helm chart renders both JSON documents from `bucketConfig` and `cliConfig` in [`values.yaml`](helm/s3-explorer/values.yaml). It also supports externally managed ConfigMaps through `bucketConfig.existingConfigMap` and `cliConfig.existingConfigMap`. Chart-managed configuration changes update Deployment checksums and automatically roll the pods so the files are reloaded.
 
 ## AWS and Kubernetes deployment
+
+For an existing Helm release, follow the [upgrade instructions](helm/s3-explorer/README.md#upgrading-an-existing-release) to preserve resource names and the IRSA service account.
 
 1. Build and publish the runtime image:
 
    ```sh
-   docker build --target runtime -t registry.example.com/s3-download-portal:1.0.0 .
-   docker push registry.example.com/s3-download-portal:1.0.0
+   docker build --target runtime -t registry.example.com/platform/s3-explorer:1.0.0 .
+   docker push registry.example.com/platform/s3-explorer:1.0.0
    ```
 
-2. Copy [`examples/values-production.yaml`](helm/s3-download-portal/examples/values-production.yaml) and set the ServiceAccount name or annotations, bucket names, SMTP settings, and oauth2-proxy selectors for the environment.
+2. Copy [`examples/values-production.yaml`](helm/s3-explorer/examples/values-production.yaml) and set the ServiceAccount name or annotations, bucket names, SMTP settings, and oauth2-proxy selectors for the environment.
 3. Select the exact application image using independent registry, repository, and tag values:
 
    ```yaml
    image:
      registry: registry.example.com
-     repository: platform/s3-download-portal
+     repository: platform/s3-explorer
      tag: "1.0.0"
    ```
 
-4. Attach a least-privilege version of the [example IAM policy](helm/s3-download-portal/examples/iam-policy.json) to the workload role and associate that role with the preconfigured ServiceAccount using EKS IRSA. CLI credential generation relies on IRSA injecting `AWS_ROLE_ARN`.
-5. To enable CLI credentials, configure the ServiceAccount role to trust itself for `sts:AssumeRole` and `sts:SetSourceIdentity`. The portal uses the authenticated identity as the source identity and restricts each session to `cliConfig.allowedBuckets`. EKS IRSA must inject `AWS_ROLE_ARN`; no role ARN is configured in the Helm release.
+4. Attach a least-privilege version of the [example IAM policy](helm/s3-explorer/examples/iam-policy.json) to the workload role and associate that role with the preconfigured ServiceAccount using EKS IRSA. CLI credential generation relies on IRSA injecting `AWS_ROLE_ARN`.
+5. To enable CLI credentials, configure the ServiceAccount role to trust itself for `sts:AssumeRole` and `sts:SetSourceIdentity`. S3 Explorer uses the authenticated identity as the source identity and restricts each session to `cliConfig.allowedBuckets`. EKS IRSA must inject `AWS_ROLE_ARN`; no role ARN is configured in the Helm release.
 6. Install the chart:
 
    ```sh
-   helm upgrade --install s3-portal ./helm/s3-download-portal \
-     --namespace s3-portal \
+   helm upgrade --install s3-explorer ./helm/s3-explorer \
+     --namespace s3-explorer \
      --create-namespace \
      --values values-production.yaml
    ```
 
 7. Configure oauth2-proxy and ingress to route authenticated traffic to the chart's Service. The chart intentionally creates no Ingress because direct access would bypass the trusted authentication boundary.
 
-Every application environment variable and the principal Kubernetes workload controls are configurable through the chart. See the [chart documentation](helm/s3-download-portal/README.md) and its fully commented [`values.yaml`](helm/s3-download-portal/values.yaml).
+Every application environment variable and the principal Kubernetes workload controls are configurable through the chart. See the [chart documentation](helm/s3-explorer/README.md) and its fully commented [`values.yaml`](helm/s3-explorer/values.yaml).
 
 The workload role needs only the permissions represented by the sample policy:
 
@@ -232,10 +236,10 @@ The workload role needs only the permissions represented by the sample policy:
 
 ## Security checklist
 
-- Ensure clients cannot route directly to the portal and bypass oauth2-proxy.
+- Ensure clients cannot route directly to S3 Explorer and bypass oauth2-proxy.
 - Strip inbound identity/JWT headers before oauth2-proxy supplies trusted values.
 - Keep `AUTH_DISABLED` and `ALLOW_CLI_WITH_AUTH_DISABLED` unset in deployed environments.
-- Keep the ServiceAccount role least-privileged and permit self-assumption only when CLI credential generation is enabled; the portal applies the configured S3 session policy to issued credentials.
+- Keep the ServiceAccount role least-privileged and permit self-assumption only when CLI credential generation is enabled; S3 Explorer applies the configured S3 session policy to issued credentials.
 - Put SMTP credentials and other secrets in Kubernetes Secrets, never ConfigMaps or source control.
 - Treat displayed STS credentials as secrets; they are shown once and should be allowed to expire.
 - Set ingress and load-balancer timeouts and body limits deliberately.
@@ -285,8 +289,8 @@ Every HTTP response produces a structured JSON log containing a request ID, meth
 Additional audit events include `cli_credentials_denied`, `cli_credentials_issued`, `access_request_sent`, `web_download_too_large`, and `request_error`. Use the `X-Request-Id` response header to correlate a browser error with container logs.
 
 ```sh
-kubectl logs deployment/s3-download-portal -f
-docker compose -f local/docker-compose.yml logs -f portal
+kubectl logs deployment/s3-explorer -f
+docker compose -f local/docker-compose.yml logs -f s3-explorer
 ```
 
 ## Repository layout
@@ -302,4 +306,4 @@ docker compose -f local/docker-compose.yml logs -f portal
 
 ## License
 
-The S3 Download Portal is licensed under the [Apache License, Version 2.0](LICENSE).
+S3 Explorer is licensed under the [Apache License, Version 2.0](LICENSE).
